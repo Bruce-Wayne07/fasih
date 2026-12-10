@@ -15,6 +15,7 @@ function viewSpeak(el) {
   const left = quota('chat'); const recent = (S.convos.list || []).slice(0, 5);
   el.innerHTML = `<header class="top"><div><h1>Speak</h1><p class="mute">Your AI Arabic tutor — patient, kind and precise.</p></div></header>
    <section class="tutor-h"><div class="t-av">${ic('speak')}</div><div><b>Talk about anything — or role-play a real situation.</b><p>The tutor answers in Arabic at your level, then gently shows you a more natural way to say what you meant.</p>${Mic.ok() ? '' : '<p class="fine light">Type your replies here. On a computer with Chrome you can speak them too.</p>'}</div></section>
+   <button class="cta alt" data-open="dlg"><span><small>Works offline · no AI needed</small><b>Practice conversations</b><em>${DIALOGS.length} real situations — café, doctor, taxi and more</em></span>${ic('chev')}</button>
    <div class="sect"><h3>Level</h3><div class="seg3 lvl">${['beginner', 'intermediate', 'advanced'].map(l => `<button data-v="${l}" class="${SPK.level === l ? 'on' : ''}">${cap1(l)}</button>`).join('')}</div></div>
    <div class="sect"><h3>Arabic</h3><div class="seg2 var"><button data-v="fusha" class="${SPK.variety === 'fusha' ? 'on' : ''}">Fusha</button><button data-v="saudi" class="${SPK.variety === 'saudi' ? 'on' : ''}">Saudi dialect</button></div>${SPK.variety === 'saudi' ? '<p class="fine">The tutor will speak everyday Saudi Arabic, clearly separate from your Fusha course.</p>' : ''}</div>
    <div class="sect"><h3>Situation</h3><div class="scen">${SCEN.map(s => `<button data-s="${s.id}" class="${SPK.scen === s.id ? 'on' : ''}"><span class="ar">${esc(s.ar)}</span><b>${esc(s.en)}</b></button>`).join('')}</div></div>
@@ -27,6 +28,7 @@ function viewSpeak(el) {
   el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { SPK.scen = b.dataset.s; el.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b)); });
   el.querySelector('.start').onclick = () => startChat({ level: SPK.level, variety: SPK.variety, scen: SPK.scen });
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => viewConvo(b.dataset.c));
+  bindOpen(el);
 }
 
 function tutorPrompt(cfg) {

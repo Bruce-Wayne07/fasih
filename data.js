@@ -971,6 +971,7 @@ const SCEN = [
 
 /* ---------- Skill labels ---------- */
 const TAGS = {
+ roots:"Word roots",verbs:"Verb forms",
  script:"Arabic script",greetings:"Greetings",intro:"Introductions",countries:"Countries",pronouns:"Pronouns",family:"Family words",
  demonstratives:"This and that",gender:"Masculine and feminine",numbers:"Numbers",food:"Food and drink",places:"Places",adjectives:"Describing words",
  questions:"Question words",definite:"“The” (al-)",possessives:"Possessive endings",prepositions:"Prepositions",negation:"Negation",time:"Time words",

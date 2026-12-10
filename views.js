@@ -41,7 +41,7 @@ function todayTasks(d, due, nl) {
   return [
     { id: 'lesson', t: 'Lesson', sub: d.l ? 'Done for today' : nl ? nl.t : 'Course complete', done: d.l > 0, icon: 'learn' },
     { id: 'review', t: 'Review', sub: d.rs ? 'Done for today' : due ? plural(due, 'word') + ' due' : SRS.learned() ? 'All caught up' : 'Learn some words first', done: d.rs > 0 || (due === 0 && SRS.learned() > 0), icon: 'cards' },
-    { id: 'speak', t: 'Speaking practice', sub: d.c || d.sp >= 5 ? 'Done for today' : 'Talk with your AI tutor', done: d.c > 0 || d.sp >= 5, icon: 'speak' }
+    { id: 'speak', t: 'Speaking practice', sub: d.c || d.sp >= 5 ? 'Done for today' : WEB ? 'Practise a conversation' : 'Talk with your AI tutor', done: d.c > 0 || d.sp >= 5, icon: 'speak' }
   ];
 }
 function reminders(d, due, goal, st) {
@@ -74,6 +74,7 @@ function viewHome(el) {
     ${tasks.map(t => `<button class="task${t.done ? ' done' : ''}" data-task="${t.id}"><span class="tk-ic">${t.done ? ic('check') : ic(t.icon)}</span><span class="row-t"><b>${t.t}</b><small>${esc(t.sub)}</small></span>${ic('chev')}</button>`).join('')}
   </section>
   <button class="cta" data-act="continue"><span><small>${nl ? esc(courseById(nl.course).short) + ' · Level ' + nl.level + ' · ' + esc(nl.unitT) + (nl.prem && !Prem.on() ? ' · Premium' : '') : 'All done'}</small><b>Continue learning</b><em>${nl ? esc(nl.t) : 'Pick another course'}</em></span>${ic('chev')}</button>
+  ${backupDue() ? `<button class="remind" data-task="backup">${ic('cloud')}<span><b>Save a backup of your progress</b><small>${lastBackup() ? 'Last one over a week ago' : 'Your progress lives only on this phone'} · tap to save a file</small></span></button>` : ''}
   ${rem.map(r => `<button class="remind" data-task="${r.act}">${ic(r.icon)}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span></button>`).join('')}
   <section class="card"><div class="card-h"><h2>Weekly goal</h2><span class="mute">${wkDone} of ${p.weeklyDays} days</span></div>
     <div class="week">${week.map(w => { const x = peekDay(w.k) || {}; const met = x.xp >= goal, some = x.xp > 0; return `<div class="wd${met ? ' met' : some ? ' some' : ''}${w.k === dkey() ? ' today' : ''}"><i>${met ? ic('check') : ''}</i><small>${w.lbl}</small></div>`; }).join('')}</div>
@@ -93,13 +94,13 @@ function viewHome(el) {
   </section>
   ${!p.placed ? `<button class="remind subtle" data-open="placement">${ic('target')}<span><b>Take the placement test</b><small>Skip what you already know</small></span></button>` : ''}`;
   el.querySelector('[data-act="continue"]').onclick = continueLearning;
-  el.querySelectorAll('[data-task]').forEach(b => b.onclick = () => { const t = b.dataset.task; if (t === 'lesson') continueLearning(); else if (t === 'review') openReview(); else UI.go('speak'); });
+  el.querySelectorAll('[data-task]').forEach(b => b.onclick = () => { const t = b.dataset.task; if (t === 'lesson') continueLearning(); else if (t === 'review') openReview(); else if (t === 'backup') saveBackupFile(); else if (WEB) openDialogs(); else UI.go('speak'); });
   el.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => practiseSkill(b.dataset.skill));
   bindOpen(el);
 }
 function bindOpen(el) {
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => UI.go(b.dataset.go));
-  el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => ({ vocab: () => openVocab(), listen: openListening, read: openReadingList, grammar: openGrammarList, placement: () => openPlacement({}), review: () => openReview(), smart: openSmartReview, flash: () => openFlashcards(), write: openWriting, pron: openPron, abc: openAlphabet, stats: openStats, ach: openAchievements, settings: openSettings, plan: () => paywall(), studio: openStudio, learner: openLearnerProfile })[b.dataset.open]());
+  el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => ({ vocab: () => openVocab(), listen: openListening, read: openReadingList, grammar: openGrammarList, placement: () => openPlacement({}), review: () => openReview(), smart: openSmartReview, flash: () => openFlashcards(), write: openWriting, pron: openPron, abc: openAlphabet, stats: openStats, ach: openAchievements, settings: openSettings, plan: () => paywall(), studio: openStudio, learner: openLearnerProfile, ...EXTRA_OPEN })[b.dataset.open]());
 }
 
 /* ---------- Learn ---------- */
@@ -147,6 +148,9 @@ function viewPractice(el) {
     ${tile('write', 'pen', 'Writing', 'Copy, translate, write')}
     ${tile('pron', 'wave', 'Pronunciation', Mic.ok() ? 'Speak and get feedback' : 'Train your ear and mouth')}
     ${tile('abc', 'alpha', 'Alphabet', '28 letters and their forms')}
+    ${tile('dlg', 'speak', 'Conversations', 'Real situations, no AI')}
+    ${tile('shadow', 'wave', 'Shadowing', 'Listen and repeat straight after')}
+    ${tile('roots', 'grammar', 'Roots & verbs', 'Word families and verb forms')}
    </div>`;
   bindOpen(el);
 }
@@ -237,13 +241,20 @@ function openSettings() {
      <div class="fld"><span>Study time per day</span><div class="seg5 mn">${[5, 10, 15, 30, 45].map(v => `<button data-v="${v}" class="${p.minutes === v ? 'on' : ''}">${v}${v === 45 ? '+' : ''}<small>min</small></button>`).join('')}</div></div></div>
    <div class="sect"><h3>Courses</h3><div class="fld"><span>Main course</span><div class="seg3 mc">${COURSES.map(c => `<button data-v="${c.id}" class="${s.course === c.id ? 'on' : ''}">${esc(c.short)}</button>`).join('')}</div></div></div>
    <div class="sect"><h3>Learning</h3>${tog('translit', 'Show transliteration', 'Latin letters under Arabic', s.translit)}${tog('chatEnglish', 'Show tutor translations', 'Show English under the tutor’s messages by default', s.chatEnglish)}
-     <div class="fld"><span>Audio speed</span><div class="seg3 rt">${[[0.75, 'Slow'], [0.9, 'Clear'], [1, 'Natural']].map(([v, t]) => `<button data-v="${v}" class="${s.rate === v ? 'on' : ''}">${t}</button>`).join('')}</div></div></div>
+     <div class="fld"><span>Audio speed</span><div class="seg3 rt">${[[0.75, 'Slow'], [0.9, 'Clear'], [1, 'Natural']].map(([v, t]) => `<button data-v="${v}" class="${s.rate === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+     <div class="fld vsel" hidden><span>Voice</span><select class="inp vc"></select><p class="fine">Better voices: iPhone Settings › Accessibility › Spoken Content › Voices › Arabic. Download an Enhanced voice, then pick it here.</p><button class="btn ghost vt">Test voice</button></div></div>
    <div class="sect"><h3>Reminders</h3><p class="fine">Shown on your Home screen when you open the app.</p>${tog('r_daily', 'Daily reminder', 'When you haven’t studied yet today', s.remind.daily)}${tog('r_streak', 'Streak reminder', 'When your streak needs today’s study', s.remind.streak)}${tog('r_review', 'Review reminder', 'When words are due', s.remind.review)}${tog('r_goal', 'Goal reminder', 'When you’re close to your daily goal', s.remind.goal)}</div>
    <div class="sect"><h3>Data</h3><div class="list"><button class="row" data-open="studio">${ic('pen')}<div class="row-t"><b>Content studio</b><small>Backup, your words, AI content</small></div>${ic('chev')}</button></div></div>`;
   const P = () => S.profile, St = () => S.profile.settings;
   const nm = $('.nm', sh.body); nm.onchange = () => { if (nm.value.trim() && P()) { P().name = nm.value.trim(); Store.save('profile'); toast('Saved'); } };
   const seg = (cls, fn) => sh.body.querySelectorAll(cls + ' button').forEach(b => b.onclick = () => { if (!P()) return; sh.body.querySelectorAll(cls + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); Store.save('profile'); });
   seg('.dg', v => P().dailyXP = +v); seg('.wg', v => P().weeklyDays = +v); seg('.mn', v => P().minutes = +v); seg('.rt', v => St().rate = +v);
+  const vsel = $('.vsel', sh.body), vc = $('.vc', sh.body);
+  const fillV = () => { if (Voice.t) return; const vs = Voice.voices(); if (!vs.length) return; vsel.hidden = false; const cur = Voice.ss && Voice.ss.name;
+    vc.innerHTML = vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join(''); };
+  fillV(); try { speechSynthesis.addEventListener('voiceschanged', fillV); } catch (e) {}
+  vc.onchange = () => { if (!P()) return; St().voice = vc.value; Voice.setVoice(vc.value); Store.save('profile'); Voice.say('مرحبًا، أنا صوتك الجديد.'); };
+  $('.vt', sh.body).onclick = () => Voice.say('السلام عليكم، كيف حالك اليوم؟');
   seg('.mc', v => { St().course = v; const tr = P().tracks || (P().tracks = []); if (!tr.includes(v)) tr.push(v); learnCourse = null; });
   sh.body.querySelectorAll('.tog input').forEach(i => i.onchange = () => { if (!P()) return; const k = i.dataset.k; if (k.startsWith('r_')) St().remind[k.slice(2)] = i.checked; else St()[k] = i.checked; Store.save('profile'); });
   bindOpen(sh.body);
@@ -308,11 +319,13 @@ function openStudio() {
       b.querySelectorAll('[data-g]').forEach(x => x.onclick = () => reviewGen(x.dataset.g, render));
       b.querySelectorAll('.dela').forEach(x => x.onclick = async () => { if (!(await ask({ title: 'Delete this article?', ok: 'Delete', danger: true }))) return; S.custom.articles = S.custom.articles.filter(a => a.id !== x.dataset.id); markDel(S.custom, x.dataset.id); Store.save('custom'); render(); });
     } else {
-      b.innerHTML = `<div class="sect"><h3>Backup</h3><p class="mute">Copy all your progress as text — paste it somewhere safe.</p><button class="btn ghost copyb">${ic('copy')} Copy backup</button></div>
-       <div class="sect"><h3>Restore</h3><p class="mute">Paste a backup to bring that progress back. It replaces what’s here now, on all your devices.</p><textarea class="inp rsx" rows="3" placeholder="Paste your backup text here"></textarea><button class="btn ghost rsb">${ic('refresh')} Restore backup</button></div>
+      b.innerHTML = `<div class="sect"><h3>Backup</h3><p class="mute">Copy all your progress as text — paste it somewhere safe.</p><div class="frow"><button class="btn pri bkf">${ic('cloud')} Save backup file</button><button class="btn ghost copyb">${ic('copy')} Copy as text</button></div></div>
+       <div class="sect"><h3>Restore</h3><p class="mute">Paste a backup to bring that progress back. It replaces what’s here now, on all your devices.</p><textarea class="inp rsx" rows="3" placeholder="Paste your backup text here"></textarea><label class="btn ghost rfl">${ic('plus')} Choose backup file<input type="file" class="rsf" accept=".json,application/json,text/plain" hidden></label><button class="btn ghost rsb">${ic('refresh')} Restore backup</button></div>
        <div class="sect"><h3>Sync</h3><p class="mute">${esc(syncNote()[1])}.</p>${Store.status !== 'ready' && !WEB ? `<button class="btn ghost resync">${ic('refresh')} Try to sync now</button>` : ''}</div>
        <div class="sect"><h3>Start over</h3><p class="mute">Erase all progress, words and settings and start again from onboarding.</p><button class="btn danger reset">${ic('trash')} Reset everything</button></div>`;
       $('.copyb', b).onclick = async () => { const data = JSON.stringify({ app: 'Fasih', v: 1, at: new Date().toISOString(), profile: S.profile, prog: S.prog, srs: S.srs, custom: S.custom, convos: S.convos }); try { await navigator.clipboard.writeText(data); toast('Backup copied', 'copy'); } catch (e) { const ta = document.createElement('textarea'); ta.value = data; ta.className = 'inp'; ta.rows = 6; b.querySelector('.copyb').after(ta); ta.select(); toast('Select and copy the text'); } };
+      $('.bkf', b).onclick = saveBackupFile;
+      $('.rsf', b).onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('.rsx', b).value = String(r.result || ''); toast('File loaded — tap Restore backup'); }; r.readAsText(f); };
       const rs = $('.resync', b); if (rs) rs.onclick = async () => { await Store.connect(); render(); };
       $('.rsb', b).onclick = async () => {
         const raw = $('.rsx', b).value.trim(); if (!raw) return toast('Paste your backup text first');

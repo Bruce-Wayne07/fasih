@@ -554,3 +554,14 @@ body.sheet-open{overflow:hidden}
 body.sheet-open #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top));transform:translate(-50%,-16px)}
 body.sheet-open #toast.on{transform:translate(-50%,0)}
 .tagc{margin-bottom:8px}
+/* extras */
+.dl-ar{font-weight:500;color:var(--pri);margin-inline-start:6px}
+.msgs.dlg{margin-bottom:6px}
+.opt .ot small.d-en{display:block;font-family:Manrope,sans-serif;font-size:13px;color:var(--mute);direction:ltr}
+.conj{width:100%;border-collapse:collapse;margin:4px 0 10px}
+.conj th{font-size:13px;color:var(--mute);text-align:start;padding:6px}
+.conj td{border-top:1px solid var(--line);padding:6px;vertical-align:middle}
+.conj td small{display:block;font-size:12px;color:var(--mute)}
+.conj .ar{font-size:20px}
+.conj .lnk.ar{font-size:21px;padding:0}
+.rfl{cursor:pointer;margin-bottom:8px}

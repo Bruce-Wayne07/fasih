@@ -177,6 +177,7 @@ function mergeDoc(k, l, c) {
     }
     out.ach = Object.assign({}, o.ach, n.ach);
     out.reads = Object.assign({}, o.reads, n.reads);
+    out.dlgs = {}; for (const id of keys('dlgs')) out.dlgs[id] = Math.max((n.dlgs || {})[id] || 0, (o.dlgs || {})[id] || 0);
     out.days = {};
     for (const dk of keys('days')) {
       const a = (n.days || {})[dk], b = (o.days || {})[dk];
@@ -556,11 +557,23 @@ const Voice = {
   },
   initSS() {
     if (!('speechSynthesis' in window)) { document.body.classList.add('no-tts'); return; }
-    const pickV = () => { try { const v = speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang)); if (v) { this.ss = v; document.body.classList.add('has-tts'); document.body.classList.remove('no-tts'); } } catch (e) {} };
+    const pickV = () => { try { const v = this.pick(); if (v) { this.ss = v; document.body.classList.add('has-tts'); document.body.classList.remove('no-tts'); } } catch (e) {} };
     pickV(); try { speechSynthesis.onvoiceschanged = pickV; } catch (e) {}
     setTimeout(() => { if (!this.ss) document.body.classList.add('no-tts'); }, 2500);
   },
   available() { return !!(this.t || this.ss); },
+  /* All Arabic voices on this device, best first: Premium/Enhanced/neural voices, then Saudi, then the rest. */
+  voices() {
+    let vs = []; try { vs = speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)); } catch (e) {}
+    const sc = v => (/premium/i.test(v.name) ? 40 : 0) + (/enhanced|neural|natural|online/i.test(v.name) ? 30 : 0) + (/google/i.test(v.name) ? 15 : 0)
+      + (/ar[-_]SA/i.test(v.lang) ? 10 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence/i.test(v.name) ? 20 : 0);
+    return vs.sort((a, b) => sc(b) - sc(a));
+  },
+  pick() {
+    const vs = this.voices(); const want = S.profile && S.profile.settings && S.profile.settings.voice;
+    return (want && vs.find(v => v.name === want)) || vs[0] || null;
+  },
+  setVoice(name) { const v = this.voices().find(x => x.name === name); if (v) this.ss = v; },
   mark(btn) { if (this.btn && this.btn !== btn) this.btn.classList.remove('playing'); this.btn = btn; if (btn) btn.classList.add('playing'); },
   rate() { return (S.profile && S.profile.settings && S.profile.settings.rate) || 0.9; },
   async say(text, btn, opts = {}) {
