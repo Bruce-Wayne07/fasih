@@ -82,13 +82,26 @@ const Gem = {
     }
     return c;
   },
-  play(c, onEnd) {
-    const ctx = this.audio(); if (!ctx) throw { code: 'error' };
-    const bin = atob(c.b), n = bin.length >> 1, buf = ctx.createBuffer(1, n, c.rate), ch = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
-    this.halt(); const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination); s.onended = () => { if (this.src === s) this.src = null; onEnd(); }; this.src = s; s.start();
+  /* Plays through a normal <audio> element (media sound), so it works whether the ringer/silent switch is on or off. */
+  el: null,
+  sess(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} },
+  wav(c) {
+    const bin = atob(c.b), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, c.rate, true); v.setUint32(28, c.rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n, true);
+    const u8 = new Uint8Array(buf, 44); for (let i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([buf], { type: 'audio/wav' });
   },
-  halt() { try { if (this.src) { const s = this.src; this.src = null; s.onended = null; s.stop(); } } catch (e) {} },
+  player() { if (!this.el) { this.el = new Audio(); this.el.setAttribute('playsinline', ''); this.el.preload = 'auto'; } return this.el; },
+  play(c, onEnd) {
+    this.sess('playback');
+    const a = this.player(); this.halt();
+    const url = URL.createObjectURL(this.wav(c)); let done = false;
+    const fin = () => { if (done) return; done = true; a.onended = a.onerror = null; URL.revokeObjectURL(url); if (this.src === a) this.src = null; onEnd(); };
+    a.onended = fin; a.onerror = fin; a.src = url; this.src = a;
+    const p = a.play(); if (p && p.catch) p.catch(fin);
+  },
+  halt() { try { if (this.src) { const a = this.src; this.src = null; a.onended && a.onended(); a.pause(); } } catch (e) {} },
   phone(text, rate) {
     return new Promise(res => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); const v = Voice.voices()[0]; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'ar-SA'; u.rate = rate || 0.9; u.onend = u.onerror = () => res(); speechSynthesis.speak(u); } catch (e) { res(); } });
   },
@@ -120,10 +133,11 @@ const Gem = {
     let p = null, f = null, st = null, rec = null, stream = null, stopT = null, raf = 0;
     const set = (state, reason) => st && st({ state, reason });
     const G = this;
-    const cleanup = () => { cancelAnimationFrame(raf); clearTimeout(stopT); try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; };
+    const cleanup = () => { cancelAnimationFrame(raf); clearTimeout(stopT); try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; setTimeout(() => G.sess('playback'), 300); };
     return {
       onPartial(fn) { p = fn; }, onFinal(fn) { f = fn; }, onState(fn) { st = fn; },
       async start() {
+        G.sess('play-and-record');
         try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
         catch (e) { throw { code: e && e.name === 'NotAllowedError' ? 'not_granted' : 'error' }; }
         const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
@@ -184,8 +198,12 @@ Reply as JSON only: {"score": 0-100, "heard": "what they said in Arabic with har
     return out;
   }
 };
-/* iPhone only allows sound after a tap: wake the audio engine on the first touch. */
-['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (Gem.on()) { const c = Gem.audio(); if (c && !Gem.unlocked) { try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); Gem.unlocked = 1; } catch (e) {} } } }, { capture: true, passive: true }));
+/* iPhone only allows sound after a tap: prime the player (and the mic's audio engine) on the first touch. */
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
+  if (!Gem.on() || Gem.unlocked) return; Gem.unlocked = 1; Gem.sess('playback');
+  try { const a = Gem.player(); a.src = URL.createObjectURL(Gem.wav({ b: btoa(String.fromCharCode(0, 0, 0, 0)), rate: 24000 })); a.muted = true; const p = a.play(); const un = () => { a.pause(); a.muted = false; }; p && p.then ? p.then(un, un) : un(); } catch (e) {}
+  try { Gem.audio(); } catch (e) {}
+}, { capture: true, passive: true }));
 
 /* Settings section for the key */
 function gemSettingsHtml() {
