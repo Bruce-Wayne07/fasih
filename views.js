@@ -242,6 +242,7 @@ function openSettings() {
    <div class="sect"><h3>Courses</h3><div class="fld"><span>Main course</span><div class="seg3 mc">${COURSES.map(c => `<button data-v="${c.id}" class="${s.course === c.id ? 'on' : ''}">${esc(c.short)}</button>`).join('')}</div></div></div>
    <div class="sect"><h3>Learning</h3>${tog('translit', 'Show transliteration', 'Latin letters under Arabic', s.translit)}${tog('chatEnglish', 'Show tutor translations', 'Show English under the tutor’s messages by default', s.chatEnglish)}
      <div class="fld"><span>Audio speed</span><div class="seg3 rt">${[[0.75, 'Slow'], [0.9, 'Clear'], [1, 'Natural']].map(([v, t]) => `<button data-v="${v}" class="${s.rate === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+     ${gemSettingsHtml()}
      <div class="fld vsel" hidden><span>Voice</span><select class="inp vc"></select><p class="fine">Better voices: iPhone Settings › Accessibility › Spoken Content › Voices › Arabic. Download an Enhanced voice, then pick it here.</p><button class="btn ghost vt">Test voice</button></div></div>
    <div class="sect"><h3>Reminders</h3><p class="fine">Shown on your Home screen when you open the app.</p>${tog('r_daily', 'Daily reminder', 'When you haven’t studied yet today', s.remind.daily)}${tog('r_streak', 'Streak reminder', 'When your streak needs today’s study', s.remind.streak)}${tog('r_review', 'Review reminder', 'When words are due', s.remind.review)}${tog('r_goal', 'Goal reminder', 'When you’re close to your daily goal', s.remind.goal)}</div>
    <div class="sect"><h3>Data</h3><div class="list"><button class="row" data-open="studio">${ic('pen')}<div class="row-t"><b>Content studio</b><small>Backup, your words, AI content</small></div>${ic('chev')}</button></div></div>`;
@@ -249,6 +250,7 @@ function openSettings() {
   const nm = $('.nm', sh.body); nm.onchange = () => { if (nm.value.trim() && P()) { P().name = nm.value.trim(); Store.save('profile'); toast('Saved'); } };
   const seg = (cls, fn) => sh.body.querySelectorAll(cls + ' button').forEach(b => b.onclick = () => { if (!P()) return; sh.body.querySelectorAll(cls + ' button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); Store.save('profile'); });
   seg('.dg', v => P().dailyXP = +v); seg('.wg', v => P().weeklyDays = +v); seg('.mn', v => P().minutes = +v); seg('.rt', v => St().rate = +v);
+  gemSettingsBind(sh.body);
   const vsel = $('.vsel', sh.body), vc = $('.vc', sh.body);
   const fillV = () => { if (Voice.t) return; const vs = Voice.voices(); if (!vs.length) return; vsel.hidden = false; const cur = Voice.ss && Voice.ss.name;
     vc.innerHTML = vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join(''); };

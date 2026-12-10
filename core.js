@@ -69,7 +69,7 @@ const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="
 /* The home-screen (GitHub) version runs outside Claude: no Claude AI or account sync there. */
 const WEB = !!window.FASIH_WEB;
 function capUse(name) {
-  if (WEB) return Promise.resolve(null);
+  if (WEB) return Promise.resolve(typeof Gem !== 'undefined' && Gem.on() ? Gem.cap(name) : null);
   return new Promise(res => {
     let n = 0;
     (function go() {
@@ -690,7 +690,9 @@ const AI = {
     const c = e && e.code;
     if (c === 'not_granted') return 'AI is switched off for this app. Allow it when Claude asks, then try again.';
     if (c === 'rate_limited') return 'Too many AI requests right now — wait a minute and try again.';
-    if (c === 'unavailable') return WEB ? 'AI features work in the Claude version of Fasih, not in the home-screen version.' : 'The AI tutor isn’t available in this view.';
+    if (c === 'unavailable') return WEB ? 'AI features need your free Gemini key — add it in Profile › Settings.' : 'The AI tutor isn’t available in this view.';
+    if (c === 'bad_key') return 'Your Gemini key didn’t work — check it in Settings.';
+    if (c === 'network') return 'No internet connection — AI needs to be online.';
     if (c === 'parse' || c === 'invalid') return 'The AI’s answer came back incomplete. Please try again.';
     return 'The AI didn’t respond. Check your connection and try again.';
   },

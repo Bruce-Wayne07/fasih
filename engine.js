@@ -66,11 +66,21 @@ function micWidget(host, { ar, tr, onResult, compact }) {
       html += `<div class="letters" dir="rtl">${r.units.map(u => u.sp ? '<span class="lsp"></span>' : `<span class="lt ${u.st}"><span class="ar">${esc(u.d)}</span><i>${u.st === 'ok' ? '✓' : u.st === 'sub' ? '!' : '×'}</i></span>`).join('')}</div>`;
       const tips = speechTips(r.units);
       if (tips.length) html += tips.map(t => `<p class="tip"><b class="ar">${esc(t.c)}</b> ${esc(t.t)}</p>`).join('');
-      html += `<p class="fine">Vowel marks can’t be checked from the microphone text — listen and compare.</p>`;
+      if (!(typeof Gem !== 'undefined' && Gem.on())) html += `<p class="fine">Vowel marks can’t be checked from the microphone text — listen and compare.</p>`;
     } else if (r.units) html += `<p class="fine">Letter-by-letter feedback is part of Premium.</p>`;
     if (r.latin) html += `<p class="fine">The microphone wrote Latin letters, so this score compares the sounds roughly.</p>`;
+    if (typeof Gem !== 'undefined' && Gem.on() && Gem.last) html += `<button class="btn ghost gfb">${ic('spark')} Detailed feedback</button><div class="gfo"></div>`;
     html += `</div>`;
     resEl.innerHTML = html;
+    const gb = $('.gfb', resEl);
+    if (gb) gb.onclick = async () => {
+      gb.disabled = true; gb.textContent = 'Listening to your recording…';
+      try {
+        const a = await Gem.assess(ar);
+        $('.gfo', resEl).innerHTML = `<div class="sres-h"><b>Teacher’s score</b><span>${+a.score || 0}%</span></div>${a.heard ? `<p class="fine">Heard: <span class="ar">${esc(a.heard)}</span></p>` : ''}<p>${esc(a.summary || '')}</p>${(a.tips || []).map(t => `<p class="tip"><b class="ar">${esc(t.ar || '')}</b> ${esc(t.t || '')}</p>`).join('')}`;
+        gb.remove();
+      } catch (e) { gb.disabled = false; gb.textContent = 'Try detailed feedback again'; toast(AI.err(e)); }
+    };
     if (r.units) recordLetters(r.units);
     stEl.textContent = 'Tap the mic to try again';
     onResult && onResult({ score: r.score, ok: r.score >= 60 });
@@ -83,6 +93,7 @@ function micWidget(host, { ar, tr, onResult, compact }) {
       partial: t => { partial = t; hEl.textContent = (finals + ' ' + partial).trim(); },
       final: t => { finals = (finals + ' ' + t).trim(); partial = ''; hEl.textContent = finals; },
       state: (s, reason) => {
+        if (s === 'busy') { listening = false; btn.classList.remove('on'); stEl.textContent = 'Checking what you said…'; return; }
         listening = s === 'listening'; btn.classList.toggle('on', listening);
         stEl.textContent = listening ? 'Listening… tap to stop' : stEl.textContent;
         if (!listening && reason !== 'error' && reason !== 'not_granted') setTimeout(evaluate, 250);
