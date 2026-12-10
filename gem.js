@@ -4,7 +4,7 @@
 'use strict';
 const Gem = {
   API: 'https://generativelanguage.googleapis.com/v1beta/models/',
-  M: { text: ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'],
+  M: { text: ['gemini-flash-latest', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'],
        tts: ['gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'] },
   VOICES: [['Charon', 'Male, calm'], ['Orus', 'Male, firm'], ['Kore', 'Female, clear'], ['Aoede', 'Female, warm']],
   ls(k, v) { try { if (v === undefined) return localStorage.getItem('fasih-gem-' + k); if (v === null) localStorage.removeItem('fasih-gem-' + k); else localStorage.setItem('fasih-gem-' + k, v); } catch (e) { return null; } },
@@ -204,7 +204,7 @@ function gemSettingsBind(root) {
     const k = (q('.gk').value || '').trim(); if (k.length < 20) return toast('Paste the whole key');
     q('.gs').disabled = true; toast('Checking your key…');
     try { const r = await Gem.test(k); Gem.ls('key', k); toast(r.tts ? 'Connected — restarting the app' : 'AI connected (voice not available on this key) — restarting', 'check'); setTimeout(() => location.reload(), 1200); }
-    catch (e) { q('.gs').disabled = false; toast(e.code === 'bad_key' ? 'That key didn’t work — check you copied all of it' : e.code === 'network' ? 'No connection — try again' : 'Couldn’t check the key: ' + (e.msg || e.code)); }
+    catch (e) { q('.gs').disabled = false; toast(e.code === 'bad_key' ? 'That key didn’t work: ' + (e.msg || 'check you copied all of it').slice(0, 120) : e.code === 'network' ? 'No connection — try again' : 'Couldn’t check the key: ' + (e.msg || e.code)); }
   };
   if (q('.gt')) q('.gt').onclick = async () => { toast('Testing…'); try { const r = await Gem.test(); toast(`AI ${r.text ? 'works' : 'failed'} · voice ${r.tts ? 'works' : 'unavailable (' + (r.ttsErr || '') + ')'}`); } catch (e) { toast('Test failed: ' + (e.msg || e.code)); } };
   if (q('.gx')) q('.gx').onclick = async () => { if (!(await ask({ title: 'Remove the Gemini key?', body: 'AI features, the natural voice and smart mic will switch off on this phone.', ok: 'Remove', danger: true }))) return; Gem.ls('key', null); location.reload(); };
